@@ -1,3 +1,7 @@
+本项目 Fork 自 [nkhoit/tftkit](https://github.com/nkhoit/tftkit)，新增云顶之弈 S19 中文名称、本局动态合奏（Collab）勾选，以及「速开史密奇」与「爵士乐上限」求解模式。
+
+[手机打开 S19 阵容推荐](https://sensen0807.github.io/tftkit/traits/?set=19)。本 Fork 从 `main` 发布 `web/`，在仓库 Settings → Pages → Build and deployment → Source 选择 **GitHub Actions**。本地仍可通过 `python3 serve.py` 启动。
+
 # TFTKIT
 
 Teamfight Tactics tools, served at **[tftkit.com](https://tftkit.com)**.
@@ -49,6 +53,17 @@ Built for **Set 19 · Prismatic Tour**, using Riot Data Dragon as the official r
 - Sorting by active traits, trait tiers, waste, or board cost.
 - Team Planner code export is unavailable for Set 19 until Riot publishes a planner mapping.
 - Unique one-unit traits remain visible but do not inflate the active-trait score.
+
+### S19 中文推荐
+
+运行 `python3 serve.py`，打开 `http://localhost:8808/traits/?set=19`。在手牌区点选必选英雄，设置人口上限，在「本局合奏英雄」勾选任意数量的英雄。也可以通过页首 Collab 按钮选用预设组。娑娜自带合奏；达到 3 或 5 都只增加一个非唯一激活羁绊。
+
+- **速开史密奇**要求至少 9 个非唯一激活羁绊，优先一星单张购入总价最低的阵容。默认排除 5 费卡，解锁阵容排除史密奇本人。数据中的玩家等级要求为 9 级，人口滑块只控制上场容量。
+- **爵士乐上限**要求至少 2 或 3 爵士，先按非唯一激活羁绊数降序，再按单张购入总价升序。两个模式都允许少于人口上限，保留锁定手牌、排除英雄、费用筛选、纹章和原有 K/DA 星级计数。
+- Worker 最多返回 5 套阵容。首选通过求解器证明时会显示「已验证首选最优」。超时与确定无解会分别提示。
+- 两个计数均按羁绊种类统计。S19 的 `minUnits` 来自 `bp` 最低门槛，1 为唯一，2 及以上为非唯一。无门槛记录不参与激活计数。
+
+中文名表随仓库提供，保留英文键。更新 S19 数据后可用 `python3 build_set19_zh.py` 从同版本 Riot Data Dragon 重建映射。
 
 ### Waste
 

@@ -589,6 +589,7 @@ def build(out_path=None):
             trait["styles"] = []
             trait["nonScoring"] = True
             trait["note"] = "No Set 19 fieldable champion lists this progression trait."
+        trait["minUnits"] = min(trait["bp"], default=None)
         traits[key] = trait
 
     # Report every source-only LoLChess trait and cross-check all champion trait
