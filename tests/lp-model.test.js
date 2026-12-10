@@ -107,8 +107,8 @@ test('lp-model derives the same trait semantics as search-utils', () => {
     const floor = SearchUtils.scoreFloor(trait);
     const expected = Number.isFinite(floor) ? floor : null;
     assert.equal(T.floors[t], expected, `scoreFloor ${key}`);
-    // A unique trait must have a null floor: it is displayed but never scored.
-    assert.equal(T.floors[t] === null, SearchUtils.isUnique(trait), `isUnique ${key}`);
+    // Unique traits and progression-only records without a breakpoint never score.
+    assert.equal(T.floors[t] === null, SearchUtils.isUnique(trait) || !T.bps[t].length, `isUnique ${key}`);
   });
 });
 
