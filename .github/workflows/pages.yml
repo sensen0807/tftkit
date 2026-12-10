@@ -1,1 +1,44 @@
+name: Deploy TFTKIT to GitHub Pages
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: pages
+        uses: actions/configure-pages@v5
+      # GitHub serves this document at the missing URL, even for nested paths.
+      - name: Set the error page base URL
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from html import escape
+          from pathlib import Path
+          page = Path('web/404.html')
+          base = escape(os.environ['PAGES_URL'].rstrip('/') + '/')
+          page.write_text(page.read_text().replace('<base href="/">', f'<base href="{base}">'))
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
