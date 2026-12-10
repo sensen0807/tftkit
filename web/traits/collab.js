@@ -7,10 +7,10 @@
     return typeof id === 'string' ? groups?.find(group => group.id === id) || null : null;
   }
 
-  function applyCollabGroup(data, groupId) {
+  function applyCollabGroup(data, groupId, custom = []) {
     const group = validGroup(data?.collabGroups, groupId);
-    if (!group || data?.set !== 'set19') return data;
-    const members = new Set(group.champions);
+    const members = new Set(group?.champions || custom);
+    if (!members.size || data?.set !== 'set19') return data;
     return {
       ...data,
       champions: data.champions.map(champion => members.has(champion.key)

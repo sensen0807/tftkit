@@ -53,11 +53,13 @@
   }
 
   function isUnique(trait) {
+    if ('minUnits' in trait) return trait.minUnits === 1;
     if ((trait.styles || []).some(style => style.style === 'unique')) return true;
     return breakpoints(trait).every(breakpoint => breakpoint <= 1);
   }
 
   function scoreFloor(trait) {
+    if ('minUnits' in trait) return trait.minUnits >= 2 ? trait.minUnits : Infinity;
     if (isUnique(trait)) return Infinity;
     const bp = breakpoints(trait);
     if (antiStack(trait)) return bp.find(breakpoint => breakpoint > 1) ?? Infinity;

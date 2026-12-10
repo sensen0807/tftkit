@@ -1,7 +1,7 @@
 // worker.js — combinatorial board search with wasted-trait pruning.
 // Runs off the main thread so the UI stays responsive while sliders move.
 
-importScripts('search-utils.js?v=kda-stars-1', 'trait-count.js?v=kda-stars-1');
+importScripts('search-utils.js?v=s19-recommend-1', 'trait-count.js?v=kda-stars-1');
 
 let DB = null;
 let TK = [];        // trait keys, indexed
@@ -31,7 +31,7 @@ function init(db) {
   UNIQ = new Uint8Array(TK.length);
   BPS = TK.map(k => SearchUtils.breakpoints(db.traits[k]));
   TK.forEach((k, i) => {
-    BP1[i] = BPS[i][0] || 1;
+    BP1[i] = BPS[i][0] ?? 32767;
     const floor = SearchUtils.scoreFloor(db.traits[k]);
     SCORE1[i] = Number.isFinite(floor) ? floor : 32767;
     UNIQ[i] = SearchUtils.isUnique(db.traits[k]) ? 1 : 0;

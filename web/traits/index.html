@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trait Explorer — TFTKIT</title>
 <meta name="description" content="Find TFT boards where every trait does something.">
@@ -9,18 +10,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="TFT Trait Explorer">
 <meta property="og:description" content="Find TFT boards where every trait does something.">
-<meta property="og:url" content="https://tftkit.com/traits/">
-<meta property="og:image" content="https://tftkit.com/api/og/reyJ2IjoxfQ">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://sensen0807.github.io/tftkit/traits/">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#4ade80">
-<link rel="stylesheet" href="/shared/tokens.css">
-<link rel="stylesheet" href="style.css?v=kda-stars-1">
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="style.css?v=s19-recommend-1">
 </head>
 <body>
 <header>
-  <a class="kit" href="/">TFT<span>KIT</span></a>
+  <a class="kit" href="../">TFT<span>KIT</span></a>
   <h1>Trait <span class="beta">Explorer</span></h1>
   <label class="set-select setname">
     <span class="sr-only">Select TFT set</span>
@@ -62,7 +60,7 @@ Some units consume two slots, and traits can increase the limit.">?</i></h2>
       </div>
     </section>
 
-    <section>
+    <section class="explorer-only">
       <h2>Wasted trait slots allowed <i class="q" tabindex="0" data-tip="Trait slots that aren't paying off. 0 = perfect boards only.
 Counted per trait, not per unit: 2/3 Sprykin = 2 wasted.">?</i></h2>
       <div class="slider">
@@ -72,7 +70,7 @@ Counted per trait, not per unit: 2/3 Sprykin = 2 wasted.">?</i></h2>
       </div>
     </section>
 
-    <section>
+    <section class="explorer-only">
       <h2>Require traits <span class="tag" id="reqTN">0</span> <i class="q" tabindex="0" data-tip="Click to require · again for the next tier.
 Right click to mute: still shown on boards, but scores nothing.
 Unique traits are excluded — require the unit instead.">?</i></h2>
@@ -88,7 +86,7 @@ Unique traits are excluded — require the unit instead.">?</i></h2>
       </div>
     </section>
 
-    <section>
+    <section class="explorer-only">
       <h2>Sort <i class="q" tabindex="0" data-tip="Board cost assumes every unit at 2★ (3 copies each).">?</i></h2>
       <select id="sort">
         <option value="live">Most active traits</option>
@@ -115,7 +113,7 @@ Built for the Trait Tree encounter.">?</i></h2>
       <div class="tgrid" id="embGrid"></div>
     </section>
 
-    <section>
+    <section class="explorer-only">
       <h2>Search effort <i class="q" tabindex="0" data-tip="Quick returns approximate boards in about a second.
 Balanced searches longer with more workers.
 Deep uses the full search budget.">?</i></h2>
@@ -132,9 +130,36 @@ Deep uses the full search budget.">?</i></h2>
   </aside>
 
   <main class="main">
+    <section class="rec-panel" id="recPanel" lang="zh-CN" hidden aria-labelledby="recTitle">
+      <div class="rec-heading"><h2 id="recTitle">S19 阵容推荐</h2>
+        <label>人口上限 <select id="recSize" aria-label="推荐人口上限"></select></label></div>
+      <div class="rec-modes" role="group" aria-label="推荐模式">
+        <button type="button" data-mode="" aria-pressed="true">自由探索</button>
+        <button type="button" data-mode="smeech" aria-pressed="false">速开史密奇</button>
+        <button type="button" data-mode="jazz" aria-pressed="false">爵士乐上限</button>
+      </div>
+      <div class="rec-settings" id="smeechSettings" hidden>
+        <label><input type="checkbox" id="excludeFive" checked> 排除 5 费卡</label>
+        <span>开齐 9 个非唯一羁绊，按单张购入总价升序。史密奇需玩家达到 9 级才能解锁。</span>
+      </div>
+      <div class="rec-settings" id="jazzSettings" hidden>
+        <label>至少 <select id="jazzTier"><option value="2">2 爵士</option><option value="3">3 爵士</option></select></label>
+        <span>优先拼出更多非唯一羁绊，同数时优先低价阵容。</span>
+      </div>
+      <details class="manual-collab" id="manualCollab"><summary>本局合奏英雄 <span id="collabSummary"></span></summary>
+        <p>勾选本局额外获得合奏的英雄，数量不限。娑娜自带合奏。上场 3 / 5 合奏都计为 1 个非唯一羁绊。</p>
+        <input type="search" id="collabSearch" aria-label="筛选合奏英雄" placeholder="搜索中英文英雄名">
+        <div id="collabChoices" class="collab-choices"></div>
+      </details>
+      <div id="recOutput" hidden>
+        <div class="rec-heading"><h3>推荐阵容</h3><a href="#pool">调整锁定手牌 ↓</a></div>
+        <p class="rec-basis">金币按每人购入一张计算。K/DA 按星级计点，默认 2 星，可在锁定英雄详情调整。</p>
+        <p id="recStatus" role="status"></p><div id="recRows"></div>
+      </div>
+    </section>
     <div class="picker">
       <div class="pickhead">
-        <h2>Units <span class="tag" id="pickN">0 required · 0 excluded</span> <i class="q" tabindex="0" data-tip="Left click to require · right click to exclude · click again to clear.">?</i></h2>
+        <h2>手牌 · Units <span class="tag" id="pickN">0 required · 0 excluded</span> <i class="q" tabindex="0" data-tip="Left click to require · right click to exclude · click again to clear.">?</i></h2>
         <div class="pooltabs" role="tablist" aria-label="Group units by">
           <button class="active" id="poolViewCost" type="button" role="tab"
             aria-selected="true">Cost</button>
@@ -144,13 +169,13 @@ Deep uses the full search budget.">?</i></h2>
             aria-selected="false">Class</button>
         </div>
         <div class="pickctl">
-          <input type="search" id="search" placeholder="filter units or traits…">
+          <input type="search" id="search" placeholder="英雄 / 羁绊 · Filter…">
           <button id="saveSearch" type="button" title="Save this search on this device">Save</button>
           <details class="savedmenu" id="savedMenu">
             <summary>Saved <span id="savedN">0</span></summary>
             <div class="savedlist" id="savedList"></div>
           </details>
-          <button id="share" type="button" title="Copy a Discord preview link">Copy link</button>
+          <button id="share" type="button" title="Copy a link to this search">Copy link</button>
           <button id="clear">Clear</button>
         </div>
       </div>
@@ -197,15 +222,16 @@ Deep uses the full search budget.">?</i></h2>
   </section>
 </div>
 
-<script src="search-utils.js?v=kda-stars-1"></script>
+<script src="search-utils.js?v=s19-recommend-1"></script>
 <script src="trait-count.js?v=kda-stars-1"></script>
 <script src="board-score.js?v=kda-stars-1"></script>
 <script src="solver-scheduler.js?v=set19-16.23.1"></script>
 <script src="saved-searches.js?v=set19-16.23.1"></script>
 <script src="share-state.js?v=set19-16.23.1"></script>
-<script src="collab.js?v=set19-collab-1"></script>
+<script src="collab.js?v=s19-recommend-1"></script>
 <script src="set-selection.js?v=coexist-2"></script>
 <script src="team-code.js?v=set19-16.23.1"></script>
-<script src="app.js?v=kda-stars-1"></script>
+<script src="recommendation-ui.js"></script>
+<script src="app.js?v=s19-recommend-1"></script>
 </body>
 </html>

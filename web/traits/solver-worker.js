@@ -1,11 +1,12 @@
 // solver-worker.js — proves the optimum with HiGHS and enumerates a small frontier.
 
 importScripts(
-  'search-utils.js?v=kda-stars-1',
+  'search-utils.js?v=s19-recommend-1',
   'trait-count.js?v=kda-stars-1',
   'solver-status.js?v=milp-hybrid-v9',
   'board-score.js?v=kda-stars-1',
   'lp-model.js?v=kda-stars-1',
+  'recommendations.js',
   'vendor/highs.js');
 
 let DB = null;
@@ -240,16 +241,21 @@ async function runSearch(message) {
   postMessage({ type: 'started', id: message.id });
   let result;
   try {
-    result = await solve(message.opts, rows => {
-      postMessage({
-        type: 'solver',
-        id: message.id,
-        partial: true,
-        proved: true,
-        rows,
-        ms: Math.round(performance.now() - started),
+    if (message.opts.mode) {
+      result = Recommendations.solve(await loadHighs(), DB, TABLES, message.opts, partial =>
+        postMessage({ type: 'solver', id: message.id, partial: true, ...partial }));
+    } else {
+      result = await solve(message.opts, rows => {
+        postMessage({
+          type: 'solver',
+          id: message.id,
+          partial: true,
+          proved: true,
+          rows,
+          ms: Math.round(performance.now() - started),
+        });
       });
-    });
+    }
   } catch (error) {
     result = {
       rows: [],

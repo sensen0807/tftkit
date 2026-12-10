@@ -3,6 +3,9 @@ let DB = null, W = [], dataReady = false, workersReady = false;
 let ACTIVE_SET = null;
 let BASE_DB = null;
 let activeCollabGroup = null;
+let customCollab = [];
+let recommendationMode = '';
+let localizedNames = null;
 let initialSharedState = null;
 let initialShareInvalid = false;
 let reqId = 0, pending = false, workerEpoch = 0, searchGeneration = 0;
@@ -124,7 +127,9 @@ function navigateToSet(setId, shared = true) {
   if (shared && dataReady) {
     const sharedState = sharedSearchState();
     sharedState.set = setId;
-    if (setId !== '19') delete sharedState.collab;
+    if (setId !== '19') {
+      for (const field of ['collab', 'collabUnits', 'mode', 'excludeFive', 'jazzTier']) delete sharedState[field];
+    }
     void ShareState.encode(sharedState).then(token => {
       url.searchParams.set('s', token);
       location.assign(url);
@@ -317,7 +322,7 @@ async function showPrecomputedLanding() {
   const generation = searchGeneration;
   const opts = buildSearchOptions();
   const version = `${algorithmVersion}:${DB.builtAt || DB.gameBuild || DB.set}` +
-    (Object.values(DB.traits).some(trait => trait.countBy === 'stars') ? ':star-count-v1' : '');
+    (Object.values(DB.traits).some(trait => trait.countBy === 'stars') ? ':star-count-v1:min-units-v1' : '');
   const key = searchCacheKey(version, opts);
   try {
     const response = await fetch(`sets/${ACTIVE_SET}/precomputed-default.json`, { cache: 'no-cache' });
@@ -480,6 +485,12 @@ function resetSearchState() {
 function sharedSearchState() {
   const shared = { v: SHARE_SCHEMA_VERSION, set: ACTIVE_SET };
   if (ACTIVE_SET === '19' && activeCollabGroup) shared.collab = activeCollabGroup;
+  if (ACTIVE_SET === '19') {
+    if (customCollab.length) shared.collabUnits = [...customCollab].sort();
+    if (recommendationMode) shared.mode = recommendationMode;
+    if (!$('excludeFive').checked) shared.excludeFive = false;
+    if ($('jazzTier').value === '3') shared.jazzTier = 3;
+  }
   const level = +$('size').value;
   const waste = +$('waste').value;
   if (level !== DEFAULT_LEVEL) shared.l = level;
@@ -543,6 +554,13 @@ function applySharedSearchState(shared) {
     ? Collab.validGroup(DB.collabGroups, shared.collab)?.id || null
     : null;
 
+  customCollab = !activeCollabGroup && ACTIVE_SET === '19' && Array.isArray(shared.collabUnits)
+    ? BASE_DB.champions.filter(c => shared.collabUnits.includes(c.key)).map(c => c.key) : [];
+  DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup, customCollab);
+  BOARD_TABLES = BoardScore.tables(DB);
+  recommendationMode = ACTIVE_SET === '19' && ['smeech', 'jazz'].includes(shared.mode) ? shared.mode : '';
+  $('excludeFive').checked = shared.excludeFive !== false;
+  $('jazzTier').value = shared.jazzTier === 3 ? '3' : '2';
   if (Number.isInteger(shared.l) && shared.l >= 2 && shared.l <= MAX_SIZE) {
     $('size').value = shared.l;
     $('sizeV').textContent = shared.l;
@@ -659,6 +677,7 @@ function refreshSearchControls() {
   buildPool();
   updPickN();
   updateRefineButton();
+  refreshRecommendations();
 }
 
 const collabTaps = new Set();
@@ -670,7 +689,7 @@ function renderCollabPicker() {
   if (!enabled) return;
   const group = Collab.validGroup(BASE_DB.collabGroups, activeCollabGroup);
   const open = $('collabOpen');
-  open.replaceChildren(document.createTextNode(group ? `${group.label}:` : 'Collab: not set'));
+  open.replaceChildren(document.createTextNode(group ? `${group.label}:` : customCollab.length ? '自选合奏 · ' + customCollab.length : 'Collab: not set'));
   if (group) {
     for (const key of group.champions.slice(0, 4)) {
       const champion = BASE_DB.champions.find(unit => unit.key === key);
@@ -682,7 +701,7 @@ function renderCollabPicker() {
       open.appendChild(image);
     }
   }
-  $('collabClear').hidden = !group;
+  $('collabClear').hidden = !group && !customCollab.length;
   renderCollabSheet();
 }
 
@@ -790,22 +809,30 @@ function closeCollabSheet() {
   $('collabOpen').focus();
 }
 
-function chooseCollabGroup(groupId) {
+function chooseCollabGroup(groupId, custom = [], close = true) {
   const group = Collab.validGroup(BASE_DB?.collabGroups, groupId);
   const next = group?.id || null;
-  if (next === activeCollabGroup) {
-    closeCollabSheet();
+  if (next === activeCollabGroup && !custom.length && !customCollab.length) {
+    if (close) closeCollabSheet();
     return;
   }
   activeCollabGroup = next;
-  DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup);
+  customCollab = next ? [] : custom;
+  DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup, customCollab);
   BOARD_TABLES = BoardScore.tables(DB);
   memoryCache.clear();
   stopWorkers(true);
   stopMainSolver();
   renderCollabPicker();
   refreshSearchControls();
-  closeCollabSheet();
+  closeUpgrade();
+  const mutedIndexes = [...muted].map(key => BOARD_TABLES.traitIndex.get(key));
+  for (const [signature, row] of selectedComps) {
+    selectedComps.set(signature, BoardScore.scoreRoster(DB, BOARD_TABLES, row.units,
+      emblems, mutedIndexes, Object.fromEntries(starLevels)));
+  }
+  renderSelectedComps();
+  if (close) closeCollabSheet();
   if (dataReady) {
     run(true);
     void syncSearchUrl(searchGeneration);
@@ -855,14 +882,20 @@ async function shareUrl(shared = sharedSearchState()) {
   return url;
 }
 
+// GitHub Pages serves the tool and its share tokens without the optional Azure API.
+function staticShareLinks() {
+  return location.hostname.endsWith('.github.io') || !/^\/traits\/(?:index\.html)?$/.test(location.pathname);
+}
+
 async function previewShareUrl(shared = sharedSearchState()) {
+  if (staticShareLinks()) return shareUrl(shared);
   const url = new URL(location.href);
   const token = await ShareState.encode(shared);
   url.pathname = `/api/share/${token}`;
   url.search = '';
   url.hash = '';
   try {
-    const response = await fetch('/api/shorten', {
+    const response = await fetch('../api/shorten', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token }),
@@ -886,15 +919,16 @@ async function previewShareUrl(shared = sharedSearchState()) {
     return url;
   } catch (error) {
     console.warn('Falling back to the stateless share URL.', error);
-    return url;
+    return shareUrl(shared);
   }
 }
 
 function warmShareApi() {
+  if (staticShareLinks()) return;
   const now = Date.now();
   if (now - lastShareApiWarmAt < 5 * 60 * 1000) return;
   lastShareApiWarmAt = now;
-  void fetch('/api/ready', { cache: 'no-store' }).then(response => {
+  void fetch('../api/ready', { cache: 'no-store' }).then(response => {
     if (!response.ok) throw new Error(`Share API returned HTTP ${response.status}.`);
   }).catch(error => {
     lastShareApiWarmAt = 0;
@@ -1062,8 +1096,6 @@ async function restoreSavedEntry(id) {
       return;
     }
     applySharedSearchState(shared);
-    DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup);
-    BOARD_TABLES = BoardScore.tables(DB);
     memoryCache.clear();
     stopWorkers(true);
     stopMainSolver();
@@ -1180,7 +1212,7 @@ function queueMainSolver(message) {
 function ensureSolver() {
   if (solverBroken || solverWorker) return;
   try {
-    solverWorker = new Worker('solver-worker.js?v=kda-stars-1');
+    solverWorker = new Worker('solver-worker.js?v=s19-recommend-1');
   } catch (err) {
     failMainSolver(String(err && err.message || err));
     return;
@@ -1251,7 +1283,7 @@ function ensureWorkers(count, callback) {
   const epoch = ++workerEpoch;
   let started = 0;
   for (let i = 0; i < count; i++) {
-    const worker = new Worker('worker.js?v=kda-stars-1');
+    const worker = new Worker('worker.js?v=s19-recommend-1');
     worker.onmessage = event => {
       if (epoch !== workerEpoch) return;
       if (event.data.type === 'ready') {
@@ -1292,18 +1324,16 @@ function loadData() {
     if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
     return r.json();
   }).then(async db => {
+    if (ACTIVE_SET === '19') {
+      try {
+        const response = await fetch('sets/19/zh_CN.json');
+        if (response.ok) localizedNames = await response.json();
+      } catch { /* English names remain available offline. */ }
+    }
     BASE_DB = db;
     DB = db;
     db.champions.forEach(c => state.set(c.key, 0));
     resetSearchState();
-    const build = String(db.gameBuild || '').split('+')[0];
-    const nUniq = Object.values(db.traits).filter(t => !filterable(t)).length;
-    const nTr = Object.keys(db.traits).length;
-    $('meta').innerHTML =
-      `${db.champions.length} units · ` +
-      `<span title="${nTr - nUniq} you can build around, ` +
-      `${nUniq} tied to a specific champion">${nTr} traits</span>` +
-      (db.note ? ` <span class="tag" title="Data build ${build} — ${db.note}">SOURCES · SET ${ACTIVE_SET}</span>` : '');
     setSelectorLabel(ACTIVE_SET);
     $('pool').innerHTML = ''; $('costs').innerHTML = '';
     buildCosts(); buildEmblemGrid();
@@ -1312,7 +1342,7 @@ function loadData() {
     const currentUrl = new URL(location.href);
     if (ACTIVE_SET === '19' && currentUrl.searchParams.has('collab')) {
       const urlGroup = Collab.fromSearch(currentUrl.search, BASE_DB);
-      if (urlGroup) activeCollabGroup = urlGroup;
+      if (urlGroup) { activeCollabGroup = urlGroup; customCollab = []; }
       else currentUrl.searchParams.delete('collab');
       history.replaceState(null, '', currentUrl);
     } else if (ACTIVE_SET !== '19') {
@@ -1320,10 +1350,19 @@ function loadData() {
       currentUrl.searchParams.delete('collab');
       history.replaceState(null, '', currentUrl);
     }
-    DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup);
+    DB = Collab.applyCollabGroup(BASE_DB, activeCollabGroup, customCollab);
     BOARD_TABLES = BoardScore.tables(DB);
     renderCollabPicker();
     refreshSearchControls();
+    const build = String(db.gameBuild || '').split('+')[0];
+    const nUniq = Object.values(db.traits).filter(t => isUnique(t)).length;
+    const nScoring = Object.values(db.traits).filter(filterable).length;
+    const nTr = Object.keys(db.traits).length;
+    $('meta').innerHTML =
+      `${db.champions.length} units · ` +
+      `<span title="${nScoring} you can build around, ` +
+      `${nUniq} unique">${nTr} traits</span>` +
+      (db.note ? ` <span class="tag" title="Data build ${build} — ${db.note}">SOURCES · SET ${ACTIVE_SET}</span>` : '');
     dataReady = true;
     warmShareApi();
     renderSavedSearches();
@@ -1337,6 +1376,7 @@ async function boot() {
   await loadData();
 }
 
+initializeRecommendations();
 void boot();
 
 function onWorker(e) {
@@ -1710,16 +1750,17 @@ function addUnit(el, c, group) {
     d.dataset.cost = c.cost;
     d.dataset.key = c.key;
     d.dataset.group = group;
-    d.dataset.search = (c.name + ' ' + c.traits.map(t => DB.traits[t]?.name || t).join(' ')).toLowerCase();
-    d.title = c.name + ' — ' + c.traits.map(t => DB.traits[t]?.name || t).join(', ');
+    d.dataset.search = [c.name, localizedNames?.champions[c.key], ...c.traits.flatMap(t =>
+      [DB.traits[t]?.name || t, localizedNames?.traits[t]])].join(' ').toLowerCase();
+    d.title = (localizedNames?.champions[c.key] ? localizedNames.champions[c.key] + ' · ' : '') + c.name + ' — ' + c.traits.map(t => DB.traits[t]?.name || t).join(', ');
     const unlockBadge = c.unlock?.desc
       ? unlockBadgeHtml()
       : '';
-    const collabBadge = activeCollabGroup && c.traits.includes('Collab')
+    const collabBadge = (activeCollabGroup || customCollab.length) && c.traits.includes('Collab')
       ? collabBadgeHtml() : '';
     d.innerHTML = `<img loading="lazy" src="${c.icon}" alt="">` +
       `${portraitRoleBadge(c)}${cornerBadges(unlockBadge + collabBadge + starBadgeHtml(c.key))}` +
-      `<span class="cst c${c.cost}">${c.cost}</span><span class="nm">${c.name}</span>`;
+      `<span class="cst c${c.cost}">${c.cost}</span><span class="nm">${recommendationMode ? localizedNames?.champions[c.key] || c.name : c.name}</span>`;
     const value = isGroupExcluded(c) ? 2 : (state.get(c.key) || 0);
     d.classList.toggle('req', value === 1);
     d.classList.toggle('exc', value === 2);
@@ -1941,6 +1982,7 @@ function renderEmblems() {
 ['size', 'waste'].forEach(id => {
   $(id).addEventListener('input', () => {
     $(id + 'V').textContent = $(id).value;
+    if (id === 'size') $('recSize').value = $(id).value;
     run();
   });
 });
@@ -2007,6 +2049,7 @@ $('share').onclick = async () => {
   }
 };
 function clearAllFilters() {
+  $('recSize').value = DEFAULT_SIZE;
   for (const k of state.keys()) state.set(k, 0);
   costOn.clear();
   for (const cost of allCosts()) costOn.add(cost);
@@ -2633,9 +2676,11 @@ async function executeSearch(generation) {
   recordMetric('requests');
   void syncSearchUrl(generation);
   const opts = buildSearchOptions();
+  if (recommendationMode) return dispatchRecommendation(generation, opts);
   const version = `${algorithmVersion}:${DB.builtAt || DB.gameBuild || DB.set}` +
-    (Object.values(DB.traits).some(trait => trait.countBy === 'stars') ? ':star-count-v1' : '');
-  const key = searchCacheKey(version, opts);
+    (Object.values(DB.traits).some(trait => trait.countBy === 'stars') ? ':star-count-v1:min-units-v1' : '');
+  const collabKey = activeCollabGroup || [...customCollab].sort().join(',');
+  const key = searchCacheKey(collabKey ? version + ':collab:' + collabKey : version, opts);
 
   const memoryResult = memoryCacheGet(key);
   if (memoryResult) {
@@ -2662,6 +2707,7 @@ async function executeSearch(generation) {
 
 function run(immediate = false) {
   if (!dataReady) return;
+  cancelRecommendation();
   const generation = ++searchGeneration;
   clearTimeout(debounceTimer);
   if (pending) {
@@ -2806,7 +2852,7 @@ function failUpgrade(message) {
 function ensureUpgradeWorker() {
   if (upgradeWorker || !upgradeState) return;
   try {
-    upgradeWorker = new Worker('solver-worker.js?v=kda-stars-1');
+    upgradeWorker = new Worker('solver-worker.js?v=s19-recommend-1');
   } catch (error) {
     failUpgrade(String(error && error.message || error));
     return;
@@ -3302,6 +3348,10 @@ function compCard(r, { selected = false, showPreview = false, upgrade = false } 
     .map(unitPortrait)
     .join('');
   const profile = teamProfile(r.units, true);
+  const counts = ACTIVE_SET === '19'
+    ? activationLabels(r.active, BOARD_TABLES)
+    : `<span class="active"><b>${r.live}</b> traits active</span>` +
+      (r.uniqN ? `<span class="unique">+${r.uniqN} unique</span>` : '');
   const occupiedSlots = r.slots ?? r.units.length;
   const slotMeta = occupiedSlots !== +$('size').value || occupiedSlots !== r.units.length
     ? `<span class="slots" title="Occupied team slots">${occupiedSlots} slots</span>`
@@ -3345,8 +3395,7 @@ function compCard(r, { selected = false, showPreview = false, upgrade = false } 
   d.__context = renderedContext;
   d.innerHTML =
     `<div class="comphead"><div class="tline">${badges}${deadGroup}</div>` +
-    `<div class="score"><span class="active"><b>${r.live}</b> traits active</span>` +
-    (r.uniqN ? `<span class="unique">+${r.uniqN} unique</span>` : '') +
+    `<div class="score">${counts}` +
     `<span class="w"><b>${r.waste}</b> wasted</span>${slotMeta}</div></div>` +
     `<div class="comprow primary">${units}${varTag}</div>` +
     `<div class="compfoot">${profile}` +

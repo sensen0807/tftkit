@@ -827,3 +827,32 @@ h2 .q:hover,h2 .q:focus{color:#3ddc84;border-color:#3ddc84;outline:none}
 }
 
 .compbar .cb-w{color:var(--red)}
+
+.rec-panel{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:14px;margin-bottom:12px}
+.rec-panel[hidden],.rec-panel [hidden],.recommending .explorer-only,.recommending .main>.results,
+.recommending .main>.selected{display:none}
+.rec-heading,.rec-modes,.rec-settings,.rec-units{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-heading{justify-content:space-between}
+.rec-heading h2,.rec-heading h3{margin:0;font-size:15px}
+.rec-heading label,.rec-settings,.manual-collab p,.rec-basis,#recStatus{color:var(--dim);font-size:12px}
+.rec-heading select,.rec-settings select{width:auto}
+.rec-modes{margin:12px 0}
+.rec-modes button,.rec-panel select,.rec-panel input[type=search]{background:var(--panel2);color:var(--txt);border:1px solid var(--edge);border-radius:6px;padding:6px 10px}
+.rec-modes button{cursor:pointer}
+.rec-modes button[aria-pressed=true]{color:var(--acc);background:#13291f;border-color:#337c50}
+.rec-settings{margin-bottom:12px}
+.rec-settings label{color:var(--txt);white-space:nowrap}
+.rec-panel input[type=checkbox]{accent-color:var(--acc)}
+.manual-collab{border-top:1px solid var(--edge);padding-top:10px}
+.manual-collab summary{cursor:pointer;font-size:13px}
+#collabSummary{color:var(--acc);font-size:12px;margin-left:5px}
+.collab-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:4px;margin-top:8px;max-height:215px;overflow:auto}
+.collab-choices label{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:5px;background:var(--panel2);border-radius:4px}
+#recOutput{margin-top:14px;border-top:1px solid var(--edge);padding-top:12px}
+#recOutput a{color:var(--acc2);font-size:12px}
+.rec-card{margin:6px 0;padding:9px}
+.rec-card strong{color:var(--gold)}
+.rec-units{margin:7px 0;gap:4px 9px}
+.rec-unit{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.rec-unit img{width:23px;height:23px;object-fit:cover;border-radius:3px;border:1px solid currentColor}
+#pool{scroll-margin-top:calc(var(--hdr) + 38px)}
